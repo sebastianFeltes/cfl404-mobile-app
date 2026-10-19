@@ -1,22 +1,22 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   StyleSheet,
-  Text,
   View,
   ScrollView,
   Pressable,
   SafeAreaView,
   Linking,
   Alert,
-  Image,
+  ActivityIndicator,
 } from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Palette, Typography } from '@/constants/theme';
-import { MOCK_USER } from '@/constants/mocks';
 import { useAuth } from '@/context/AuthContext';
-import { mockCourses, Course } from '@/data/coursesData';
+import { getCourse, toCourseView } from '@/services/courses';
+import { useRemoteData } from '@/services/useRemoteData';
 import SolicitudReincorporacionModal from '@/components/SolicitudReincorporacionModal';
 
 export default function CursoDetalleScreen() {
@@ -25,22 +25,28 @@ export default function CursoDetalleScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const [reincorporacionVisible, setReincorporacionVisible] = useState(false);
+  const loadCourse = useCallback(() => getCourse(courseId || ''), [courseId]);
+  const { data, error, loading } = useRemoteData(loadCourse);
+  const course = data ? toCourseView(data) : null;
 
-  const course: Course | undefined = mockCourses.find((c) => c.id === courseId);
-
-  // Estado para desplegar el historial de asistencia al tocar el botón tipo barra
   const [showAttendanceHistory, setShowAttendanceHistory] = useState(true);
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.notFoundContainer}>
+        <ActivityIndicator color={Palette.azul} />
+      </SafeAreaView>
+    );
+  }
 
   if (!course) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.notFoundContainer}>
-          <Ionicons name="alert-circle-outline" size={48} color={Palette.grisClaro} />
-          <Text style={styles.notFoundText}>No se encontró el curso solicitado.</Text>
-          <Pressable style={styles.backButton} onPress={() => router.replace('/(app)/(tabs)')}>
-            <Text style={styles.backButtonText}>Volver al listado</Text>
-          </Pressable>
-        </View>
+      <SafeAreaView style={styles.notFoundContainer}>
+        <Ionicons name="alert-circle-outline" size={42} color={Palette.grisClaro} />
+        <Text style={styles.notFoundText}>{error || 'No se encontró la cursada'}</Text>
+        <Pressable style={styles.backButton} onPress={() => router.replace('/(app)/(tabs)')}>
+          <Text style={styles.backButtonText}>Volver al inicio</Text>
+        </Pressable>
       </SafeAreaView>
     );
   }
@@ -108,11 +114,9 @@ export default function CursoDetalleScreen() {
         <View style={styles.headerCard}>
           {/* Imagen correspondiente del curso */}
           <View style={styles.bannerImageContainer}>
-            <Image
-              source={course.image}
-              style={styles.bannerImage}
-              resizeMode="cover"
-            />
+          <View style={[styles.bannerImage, styles.bannerFallback]}>
+            <Text style={styles.bannerFallbackText}>{course.name}</Text>
+          </View>
           </View>
 
           <View style={styles.headerCardContent}>
@@ -126,7 +130,7 @@ export default function CursoDetalleScreen() {
                 <Ionicons name="checkmark-circle" size={13} color={Palette.success} />
                 <Text style={styles.roleGreenBadgeText}>Alumno Regular</Text>
               </View>
-              <Text style={styles.cycleText}>Ciclo 2026</Text>
+              <Text style={styles.cycleText}>Ciclo {course.cycleLabel}</Text>
             </View>
 
             <Text style={styles.courseName}>{course.name}</Text>
@@ -193,11 +197,12 @@ export default function CursoDetalleScreen() {
         </View>
 
         {/* Enlaces de Comunicación y Recursos */}
+        {course.whatsappGroupUrl || course.resourcesUrl ? (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Canales y Recursos del Curso</Text>
 
           <View style={styles.actionButtonsContainer}>
-            {/* Botón WhatsApp de Cursada */}
+            {course.whatsappGroupUrl ? (
             <Pressable
               style={({ pressed }) => [
                 styles.actionBtn,
@@ -205,7 +210,7 @@ export default function CursoDetalleScreen() {
                 pressed && styles.actionBtnPressed,
               ]}
               onPress={() =>
-                handleOpenLink(course.whatsappGroupUrl, 'el grupo de WhatsApp')
+                handleOpenLink(course.whatsappGroupUrl || '', 'el grupo de WhatsApp')
               }>
               <Ionicons name="logo-whatsapp" size={22} color={Palette.blanco} />
               <View style={styles.actionBtnTextCol}>
@@ -216,8 +221,9 @@ export default function CursoDetalleScreen() {
               </View>
               <Ionicons name="chevron-forward" size={18} color={Palette.blanco} />
             </Pressable>
+            ) : null}
 
-            {/* Botón Recursos Académicos */}
+            {course.resourcesUrl ? (
             <Pressable
               style={({ pressed }) => [
                 styles.actionBtn,
@@ -225,7 +231,7 @@ export default function CursoDetalleScreen() {
                 pressed && styles.actionBtnPressed,
               ]}
               onPress={() =>
-                handleOpenLink(course.resourcesUrl, 'los recursos académicos')
+                handleOpenLink(course.resourcesUrl || '', 'los recursos académicos')
               }>
               <Ionicons name="folder-open-outline" size={22} color={Palette.azul} />
               <View style={styles.actionBtnTextCol}>
@@ -236,8 +242,10 @@ export default function CursoDetalleScreen() {
               </View>
               <Ionicons name="open-outline" size={18} color={Palette.azul} />
             </Pressable>
+            ) : null}
           </View>
         </View>
+        ) : null}
 
         {/* REQUERIMIENTO EXPLÍCITO:
             Botón "Ver asistencia" con forma de rectángulo estilo barra
@@ -398,10 +406,10 @@ export default function CursoDetalleScreen() {
       <SolicitudReincorporacionModal
         visible={reincorporacionVisible}
         alumno={{
-          firstName: MOCK_USER.firstName,
-          lastName: MOCK_USER.lastName,
-          dni: MOCK_USER.dni || 'Sin registrar',
-          legajo: user?.legajo || 'Sin registrar',
+          firstName: user?.firstName || 'Alumno',
+          lastName: user?.lastName || '',
+          dni: user?.dni || 'Sin registrar',
+          legajo: user?.dni || 'Sin registrar',
           courseName: course.name,
         }}
         onClose={() => setReincorporacionVisible(false)}
@@ -466,6 +474,18 @@ const styles = StyleSheet.create({
   bannerImage: {
     width: '100%',
     height: '100%',
+  },
+  bannerFallback: {
+    backgroundColor: Palette.azul,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  bannerFallbackText: {
+    color: '#FFFFFF',
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 20,
+    textAlign: 'center',
   },
   headerCardContent: {
     padding: 18,
@@ -833,6 +853,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontSize: 22,
     letterSpacing: 0.5,
+  },
+  courseProgressCard: {
+    marginBottom: 12,
   },
   progressTrack: {
     height: 8,

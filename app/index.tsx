@@ -7,7 +7,11 @@ import { Redirect } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 
 export default function Index() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isReady } = useAuth();
+
+  if (!isReady) {
+    return null;
+  }
 
   if (!isAuthenticated) {
     return <Redirect href="/(auth)/login" />;

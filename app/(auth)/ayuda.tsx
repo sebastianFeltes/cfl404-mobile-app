@@ -3,7 +3,12 @@
  * Pantalla de ayuda accesible desde el login.
  */
 
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import {
+  View,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 
 export default function AyudaAuthScreen() {

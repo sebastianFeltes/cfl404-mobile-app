@@ -3,25 +3,39 @@
  * Vista principal de Mis Cursos y Avisos de cursada.
  */
 
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   StyleSheet,
-  Text,
   View,
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { AppText as Text } from '@/components/AppText';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { CflColors, Fonts } from '@/constants/theme';
-import { MOCK_CURSOS, MOCK_NOTIFICACIONES, CourseItem, CourseNotification } from '@/constants/mocks';
+import { CourseItem } from '@/constants/mocks';
+import { useAuth } from '@/context/AuthContext';
 import { AvisosToast } from '@/components/AvisosToast';
+import { getAvisos } from '@/services/avisos';
+import { useRemoteData } from '@/services/useRemoteData';
+import type { CourseNotification } from '@/services/types';
 
 type TabType = 'cursos' | 'notificaciones';
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const { user, refreshCourses } = useAuth();
+  const courses = user?.courses ?? [];
+  const cycleLabel = (courses[0] as { course?: { cycleLabel?: string } } | undefined)?.course?.cycleLabel
+    || String(new Date().getFullYear());
   const [activeTab, setActiveTab] = useState<TabType>('cursos');
+  const loadAvisos = useCallback(() => getAvisos(), []);
+  useFocusEffect(useCallback(() => {
+    refreshCourses().catch(() => {});
+  }, [refreshCourses]));
+  const { data: avisosData, error: avisosError, loading: avisosLoading } = useRemoteData(loadAvisos);
+  const avisos = avisosData?.avisos ?? [];
 
   const formatNotificationDate = (isoDate: string) => {
     const date = new Date(isoDate);
@@ -95,7 +109,7 @@ export default function DashboardScreen() {
           <Text
             style={[styles.tabButtonText, activeTab === 'cursos' && styles.tabButtonTextActive]}
           >
-            Mis Cursos ({MOCK_CURSOS.length})
+            Mis Cursos ({courses.length})
           </Text>
         </TouchableOpacity>
 
@@ -115,7 +129,7 @@ export default function DashboardScreen() {
               activeTab === 'notificaciones' && styles.tabButtonTextActive,
             ]}
           >
-            Avisos ({MOCK_NOTIFICACIONES.length})
+            Avisos ({avisos.length})
           </Text>
         </TouchableOpacity>
       </View>
@@ -125,17 +139,26 @@ export default function DashboardScreen() {
         {activeTab === 'cursos' && (
           <View>
             {/* Banner/Toast de Avisos con gradiente institucional */}
-            <AvisosToast onPress={() => setActiveTab('notificaciones')} />
+            {avisos.length > 0 ? <AvisosToast onPress={() => setActiveTab('notificaciones')} /> : null}
 
             <View style={styles.tabIntroRow}>
-              <Text style={styles.tabIntroTitle}>Cursadas activas — Ciclo 2026</Text>
+              <Text style={styles.tabIntroTitle}>Cursadas activas — Ciclo {cycleLabel}</Text>
               <Text style={styles.tabIntroSubtitle}>
                 Consulta el estado, horarios y límites de inasistencia
               </Text>
             </View>
 
-            {MOCK_CURSOS.map((item: CourseItem) => {
+            {courses.length === 0 ? (
+              <Text style={styles.emptyCourses}>Todavía no tenés cursadas asignadas.</Text>
+            ) : null}
+
+            {courses.map((item: CourseItem) => {
               const remainingAbsences = item.absenceLimit - item.absenceCount;
+              const dayLabel = item.days?.length ? item.days.join(' y ') : 'Días a confirmar';
+              const timeLabel =
+                item.course.startTime && item.course.endTime
+                  ? `${item.course.startTime} a ${item.course.endTime} hs`
+                  : 'Horario a confirmar';
               const classesTotal = item.course.courseDetail.classesQuantity;
               const classesDone =
                 item.attendanceSummary.present +
@@ -178,19 +201,17 @@ export default function DashboardScreen() {
                   <View style={styles.detailsGrid}>
                     <View style={styles.detailItem}>
                       <Ionicons name="calendar-outline" size={16} color={CflColors.azul} />
-                      <Text style={styles.detailText}>{item.days.join(' y ')}</Text>
+                      <Text style={styles.detailText}>{dayLabel}</Text>
                     </View>
 
                     <View style={styles.detailItem}>
                       <Ionicons name="time-outline" size={16} color={CflColors.azul} />
-                      <Text style={styles.detailText}>
-                        {item.course.startTime} a {item.course.endTime} hs
-                      </Text>
+                      <Text style={styles.detailText}>{timeLabel}</Text>
                     </View>
 
                     <View style={styles.detailItem}>
                       <Ionicons name="location-outline" size={16} color={CflColors.azul} />
-                      <Text style={styles.detailText}>{item.classroom}</Text>
+                      <Text style={styles.detailText}>{item.classroom || 'Aula a confirmar'}</Text>
                     </View>
 
                     <View style={styles.detailItem}>
@@ -247,8 +268,14 @@ export default function DashboardScreen() {
               </Text>
             </View>
 
+            {avisosLoading ? <Text style={styles.emptyCourses}>Cargando avisos…</Text> : null}
+            {avisosError ? <Text style={styles.emptyCourses}>{avisosError}</Text> : null}
+            {!avisosLoading && !avisosError && avisos.length === 0 ? (
+              <Text style={styles.emptyCourses}>No tenés avisos nuevos.</Text>
+            ) : null}
+
             {avisoGroups.map((group) => {
-              const items = MOCK_NOTIFICACIONES.filter((notif) => notif.type === group.type);
+              const items = avisos.filter((notif) => notif.type === group.type);
               if (items.length === 0) return null;
               const badge = getNotificationBadge(group.type);
 
@@ -345,6 +372,13 @@ const styles = StyleSheet.create({
   },
   tabIntroSubtitle: {
     fontSize: 13,
+    color: CflColors.grisClaro,
+  },
+  emptyCourses: {
+    marginTop: 8,
+    fontFamily: Fonts.body,
+    fontSize: 15,
+    lineHeight: 22,
     color: CflColors.grisClaro,
   },
   courseCard: {

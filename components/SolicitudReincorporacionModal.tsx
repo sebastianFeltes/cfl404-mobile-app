@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -8,14 +8,14 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
+import { AppText as Text } from '@/components/AppText';
+import { AppTextInput as TextInput } from '@/components/AppTextInput';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Palette, Typography } from '@/constants/theme';
-import { cflContactData } from '@/data/coursesData';
+import { getContacto } from '@/services/contacto';
 
 export interface AlumnoReincorporacion {
   firstName: string;
@@ -41,6 +41,22 @@ export default function SolicitudReincorporacionModal({
   onClose,
 }: SolicitudReincorporacionModalProps) {
   const [motivo, setMotivo] = useState('');
+  const [contactEmail, setContactEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    let active = true;
+    getContacto()
+      .then((contact) => {
+        if (active) setContactEmail(contact.email);
+      })
+      .catch(() => {
+        if (active) setContactEmail(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [visible]);
 
   const cerrar = () => {
     setMotivo('');
@@ -51,6 +67,11 @@ export default function SolicitudReincorporacionModal({
     const justificacion = motivo.trim();
     if (!justificacion) {
       Alert.alert('Solicitud', 'Explicá el motivo de la solicitud antes de enviar.');
+      return;
+    }
+
+    if (!contactEmail) {
+      Alert.alert('Correo', 'No se pudo obtener el correo institucional.');
       return;
     }
 
@@ -68,7 +89,7 @@ export default function SolicitudReincorporacionModal({
       '[enviado desde la aplicacion movil del CFL404 Berisso]',
     ].join('\n');
 
-    const url = `mailto:${cflContactData.email}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
+    const url = `mailto:${contactEmail}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
 
     try {
       await Linking.openURL(url);

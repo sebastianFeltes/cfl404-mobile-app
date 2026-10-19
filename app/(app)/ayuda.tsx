@@ -1,55 +1,26 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
   StyleSheet,
-  Text,
   View,
   ScrollView,
   SafeAreaView,
   Pressable,
+  ActivityIndicator,
 } from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
 import { Palette, Typography } from '@/constants/theme';
+import { getAyuda } from '@/services/ayuda';
+import { useRemoteData } from '@/services/useRemoteData';
 
 export default function AyudaScreen() {
   const router = useRouter();
-
-  const helpTopics = [
-    {
-      id: 'qr',
-      icon: 'qr-code-outline' as const,
-      title: 'Credencial Digital y Código QR',
-      description:
-        'Tu credencial contiene un código QR único que te identifica como alumno activo. Al ingresar al centro o aula, preséntala ante el preceptor para registrar tu presentismo.',
-      important: 'Recuerda: el alumno no marca asistencia con un botón; la lectura la realiza el personal docente o preceptoría.',
-    },
-    {
-      id: 'cursos',
-      icon: 'school-outline' as const,
-      title: 'Seguimiento de Cursada y Faltas',
-      description:
-        'En la pestaña "Cursos" puedes ver todas las materias en las que estás inscripto. Dentro de cada curso encontrarás los datos del aula, docente, enlace al grupo de WhatsApp y recursos académicos.',
-      important: 'Usa el botón rectangular "Ver Asistencia" dentro del curso para consultar las faltas restantes y el historial de clases.',
-    },
-    {
-      id: 'justificaciones',
-      icon: 'document-text-outline' as const,
-      title: 'Justificación de Inasistencias',
-      description:
-        'Si te ausentaste por motivos de salud o laborales, debes presentar el certificado correspondiente en la preceptoría del centro dentro de las 48 horas hábiles.',
-      important: 'Las inasistencias justificadas quedan asentadas en tu historial pero no descuentan de tu límite de faltas.',
-    },
-    {
-      id: 'contacto',
-      icon: 'chatbubble-ellipses-outline' as const,
-      title: 'Atención al Alumno y Soporte',
-      description:
-        'Para consultas administrativas, constancias de alumno regular o dudas sobre la plataforma, utiliza los canales directos en la sección de Contacto.',
-      important: 'Atención presencial y telefónica: Lunes a Viernes de 08:00 a 21:00 hs.',
-    },
-  ];
+  const loadAyuda = useCallback(() => getAyuda(), []);
+  const { data, error, loading } = useRemoteData(loadAyuda);
+  const helpTopics = data?.topics ?? [];
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -92,11 +63,14 @@ export default function AyudaScreen() {
             <Text style={styles.sectionTitle}>Preguntas Frecuentes y Guías</Text>
           </View>
 
+          {loading ? <ActivityIndicator color={Palette.azul} style={{ marginVertical: 16 }} /> : null}
+          {error ? <Text style={styles.topicDescription}>{error}</Text> : null}
+
           {helpTopics.map((topic) => (
             <View key={topic.id} style={styles.topicCard}>
               <View style={styles.topicHeader}>
                 <View style={styles.topicIconBox}>
-                  <Ionicons name={topic.icon} size={20} color={Palette.azul} />
+                  <Ionicons name={topic.icon as React.ComponentProps<typeof Ionicons>['name']} size={20} color={Palette.azul} />
                 </View>
                 <Text style={styles.topicTitleBold}>{topic.title}</Text>
               </View>

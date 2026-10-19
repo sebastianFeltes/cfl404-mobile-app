@@ -1,17 +1,23 @@
 import React from 'react';
 import {
   StyleSheet,
-  Text,
   View,
   ScrollView,
 } from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { CflColors } from '@/constants/theme';
-import { MOCK_USER } from '@/constants/mocks';
+import { useAuth } from '@/context/AuthContext';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 
 export default function PerfilScreen() {
-  const user = MOCK_USER;
+  const { user } = useAuth();
+  const detail = user?.detail;
+
+  if (!user) {
+    return null;
+  }
 
   // Formatear fecha ISO a formato local es-AR (DD/MM/AAAA)
   const formatBirthDate = (isoDate: string | null) => {
@@ -33,12 +39,12 @@ export default function PerfilScreen() {
         end={{ x: 1, y: 1 }}
         style={styles.headerCard}
       >
-        <View style={styles.avatar}>
+        <ProfileAvatar uri={user.profilePhotoUrl} style={styles.avatar}>
           <Text style={styles.avatarText}>
             {user.firstName.charAt(0)}
             {user.lastName.charAt(0)}
           </Text>
-        </View>
+        </ProfileAvatar>
 
         <Text style={styles.fullName}>
           {user.firstName} {user.lastName}
@@ -87,7 +93,7 @@ export default function PerfilScreen() {
             </View>
             <View style={styles.fieldTextContainer}>
               <Text style={styles.fieldLabel}>Fecha de Nacimiento</Text>
-              <Text style={styles.fieldValue}>{formatBirthDate(user.detail.dob)}</Text>
+              <Text style={styles.fieldValue}>{formatBirthDate(detail?.dob ?? null)}</Text>
             </View>
           </View>
 
@@ -100,7 +106,7 @@ export default function PerfilScreen() {
             </View>
             <View style={styles.fieldTextContainer}>
               <Text style={styles.fieldLabel}>Género</Text>
-              <Text style={styles.fieldValue}>{user.detail.gender || 'No especificado'}</Text>
+              <Text style={styles.fieldValue}>{detail?.gender || 'No especificado'}</Text>
             </View>
           </View>
 
@@ -113,7 +119,7 @@ export default function PerfilScreen() {
             </View>
             <View style={styles.fieldTextContainer}>
               <Text style={styles.fieldLabel}>Nacionalidad</Text>
-              <Text style={styles.fieldValue}>{user.detail.nacionality || 'Argentina'}</Text>
+              <Text style={styles.fieldValue}>{detail?.nacionality || 'Argentina'}</Text>
             </View>
           </View>
 
@@ -127,7 +133,7 @@ export default function PerfilScreen() {
             <View style={styles.fieldTextContainer}>
               <Text style={styles.fieldLabel}>Escolaridad</Text>
               <Text style={styles.fieldValue}>
-                {user.detail.academicLevel || 'Secundario completo'}
+                {detail?.academicLevel || 'Secundario completo'}
               </Text>
             </View>
           </View>
@@ -162,7 +168,7 @@ export default function PerfilScreen() {
             </View>
             <View style={styles.fieldTextContainer}>
               <Text style={styles.fieldLabel}>Teléfono personal</Text>
-              <Text style={styles.fieldValue}>{user.detail.phone || 'No registrado'}</Text>
+              <Text style={styles.fieldValue}>{detail?.phone || 'No registrado'}</Text>
             </View>
           </View>
 
@@ -175,7 +181,7 @@ export default function PerfilScreen() {
             </View>
             <View style={styles.fieldTextContainer}>
               <Text style={styles.fieldLabel}>Domicilio</Text>
-              <Text style={styles.fieldValue}>{user.detail.address || 'No registrado'}</Text>
+              <Text style={styles.fieldValue}>{detail?.address || 'No registrado'}</Text>
             </View>
           </View>
 
@@ -189,7 +195,7 @@ export default function PerfilScreen() {
             <View style={styles.fieldTextContainer}>
               <Text style={styles.fieldLabel}>Contacto de emergencia</Text>
               <Text style={styles.fieldValue}>
-                {user.detail.extraPhone || 'Sin contacto de emergencia'}
+                {detail?.extraPhone || 'Sin contacto de emergencia'}
               </Text>
             </View>
           </View>
@@ -204,7 +210,7 @@ export default function PerfilScreen() {
             <View style={styles.fieldTextContainer}>
               <Text style={styles.fieldLabel}>Correo alternativo</Text>
               <Text style={styles.fieldValue}>
-                {user.detail.extraEmail || 'No especificado'}
+                {detail?.extraEmail || 'No especificado'}
               </Text>
             </View>
           </View>

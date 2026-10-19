@@ -1,19 +1,22 @@
-import React, { useState, useMemo } from 'react';
+import React, { useCallback, useState, useMemo } from 'react';
 import {
   StyleSheet,
-  Text,
   View,
   ScrollView,
   TouchableOpacity,
-  TextInput,
   Linking,
   LayoutAnimation,
   Platform,
   UIManager,
+  ActivityIndicator,
 } from 'react-native';
+import { AppText as Text } from '@/components/AppText';
+import { AppTextInput as TextInput } from '@/components/AppTextInput';
 import { Ionicons } from '@expo/vector-icons';
 import { CflColors } from '@/constants/theme';
-import { MOCK_BENEFICIOS, BenefitItem } from '@/constants/mocks';
+import { getBeneficios } from '@/services/beneficios';
+import { useRemoteData } from '@/services/useRemoteData';
+import type { BenefitItem } from '@/services/types';
 
 // Habilitar animaciones de layout en Android
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -23,19 +26,21 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 export default function BeneficiosScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedId, setExpandedId] = useState<string | number | null>(null);
+  const loadBeneficios = useCallback(() => getBeneficios(), []);
+  const { data, error, loading } = useRemoteData(loadBeneficios);
+  const beneficios = data?.beneficios ?? [];
 
-  // Filtrado reactivo en tiempo real
   const filteredBeneficios = useMemo(() => {
-    if (!searchQuery.trim()) return MOCK_BENEFICIOS;
+    if (!searchQuery.trim()) return beneficios;
     const query = searchQuery.toLowerCase().trim();
-    return MOCK_BENEFICIOS.filter(
+    return beneficios.filter(
       (b) =>
         b.nombre.toLowerCase().includes(query) ||
         b.rubro.toLowerCase().includes(query) ||
         b.direccion.toLowerCase().includes(query) ||
         b.descuento.toLowerCase().includes(query)
     );
-  }, [searchQuery]);
+  }, [beneficios, searchQuery]);
 
   const toggleExpand = (id: string | number) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -58,14 +63,21 @@ export default function BeneficiosScreen() {
       <View style={styles.searchHeader}>
         <View style={styles.searchBar}>
           <Ionicons name="search-outline" size={20} color={CflColors.grisClaro} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Buscar por comercio, rubro o dirección..."
-            placeholderTextColor={CflColors.grisClaro}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            clearButtonMode="while-editing"
-          />
+          <View style={styles.searchField}>
+            <TextInput
+              style={styles.searchInput}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              clearButtonMode="while-editing"
+              autoCorrect={false}
+              autoCapitalize="none"
+            />
+            {searchQuery.length === 0 ? (
+              <Text style={styles.searchPlaceholder} numberOfLines={1} pointerEvents="none">
+                Buscar por comercio, rubro o dirección...
+              </Text>
+            ) : null}
+          </View>
           {searchQuery.length > 0 && Platform.OS !== 'ios' && (
             <TouchableOpacity onPress={() => setSearchQuery('')}>
               <Ionicons name="close-circle" size={18} color={CflColors.grisClaro} />
@@ -74,9 +86,9 @@ export default function BeneficiosScreen() {
         </View>
 
         <Text style={styles.resultsCount}>
-          {filteredBeneficios.length} comercio
-          {filteredBeneficios.length !== 1 ? 's' : ''} disponible
-          {filteredBeneficios.length !== 1 ? 's' : ''}
+          {loading
+            ? 'Cargando comercios…'
+            : `${filteredBeneficios.length} comercio${filteredBeneficios.length !== 1 ? 's' : ''} disponible${filteredBeneficios.length !== 1 ? 's' : ''}`}
         </Text>
       </View>
 
@@ -90,7 +102,16 @@ export default function BeneficiosScreen() {
         </View>
 
         {/* Lista de Comercios con Acordeón */}
-        {filteredBeneficios.length === 0 ? (
+        {error ? (
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyTitle}>No se pudieron cargar los beneficios</Text>
+            <Text style={styles.emptySubtitle}>{error}</Text>
+          </View>
+        ) : loading ? (
+          <View style={styles.emptyContainer}>
+            <ActivityIndicator color={CflColors.azul} />
+          </View>
+        ) : filteredBeneficios.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Ionicons name="search" size={48} color={CflColors.borde} />
             <Text style={styles.emptyTitle}>No se encontraron comercios</Text>
@@ -112,13 +133,13 @@ export default function BeneficiosScreen() {
                 >
                   <View style={styles.cardHeaderTop}>
                     <View style={styles.storeInfo}>
-                      <Text style={styles.storeName}>{item.nombre}</Text>
-                      <Text style={styles.storeCategory}>{item.rubro}</Text>
+                      <Text style={styles.storeName} numberOfLines={1}>{item.nombre}</Text>
+                      <Text style={styles.storeCategory} numberOfLines={1}>{item.rubro}</Text>
                     </View>
 
                     {/* Badge de descuento */}
                     <View style={styles.discountBadge}>
-                      <Text style={styles.discountBadgeText}>{item.descuento}</Text>
+                      <Text style={styles.discountBadgeText} numberOfLines={1}>{item.descuento}</Text>
                     </View>
                   </View>
 
@@ -217,16 +238,30 @@ const styles = StyleSheet.create({
     backgroundColor: CflColors.fondo,
     borderRadius: 12,
     paddingHorizontal: 12,
-    height: 44,
+    minHeight: 48,
+    paddingVertical: 8,
     borderWidth: 1,
     borderColor: CflColors.borde,
     gap: 8,
   },
-  searchInput: {
+  searchField: {
     flex: 1,
+    justifyContent: 'center',
+    minWidth: 0,
+  },
+  searchInput: {
     fontSize: 14,
     color: CflColors.grisOscuro,
-    height: '100%',
+    paddingVertical: 0,
+    margin: 0,
+    minHeight: 22,
+  },
+  searchPlaceholder: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    fontSize: 14,
+    color: CflColors.grisClaro,
   },
   resultsCount: {
     fontSize: 12,
@@ -270,6 +305,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: CflColors.grisClaro,
     textAlign: 'center',
+    lineHeight: 18,
   },
   card: {
     backgroundColor: CflColors.blanco,
@@ -419,6 +455,7 @@ const styles = StyleSheet.create({
     borderColor: '#BBF7D0',
   },
   horarioText: {
+    flex: 1,
     fontSize: 12,
     color: '#15803D',
     fontWeight: '700',

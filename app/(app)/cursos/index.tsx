@@ -1,26 +1,34 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
   StyleSheet,
-  Text,
   View,
   ScrollView,
   Pressable,
   SafeAreaView,
+  ActivityIndicator,
   Image,
 } from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Palette, Typography } from '@/constants/theme';
-import { mockCourses, currentStudent } from '@/data/coursesData';
+import { useAuth } from '@/context/AuthContext';
+import { getAvisos } from '@/services/avisos';
+import { getCourses, toCourseView } from '@/services/courses';
+import { formatIsoDate } from '@/services/types';
+import { useRemoteData } from '@/services/useRemoteData';
 
 export default function CursosIndexScreen() {
   const router = useRouter();
-
-  // Acumulador de todas las notificaciones de cursada
-  const allNotifications = mockCourses.flatMap((c) =>
-    c.notifications.map((n) => ({ ...n, courseName: c.name, courseId: c.id }))
-  );
+  const { user } = useAuth();
+  const loadCourses = useCallback(() => getCourses(), []);
+  const loadAvisos = useCallback(() => getAvisos(), []);
+  const coursesQuery = useRemoteData(loadCourses);
+  const avisosQuery = useRemoteData(loadAvisos);
+  const courses = (coursesQuery.data?.courses ?? []).map(toCourseView);
+  const allNotifications = avisosQuery.data?.avisos ?? [];
+  const cycleYear = new Date().getFullYear();
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -31,9 +39,9 @@ export default function CursosIndexScreen() {
         <View style={styles.studentBanner}>
           <View style={styles.studentBannerHeader}>
             <View style={styles.studentAvatarBox}>
-              {currentStudent.profilePhotoUrl ? (
+              {user?.profilePhotoUrl ? (
                 <Image
-                  source={{ uri: currentStudent.profilePhotoUrl }}
+                  source={{ uri: user.profilePhotoUrl }}
                   style={styles.studentAvatarImage}
                 />
               ) : (
@@ -42,13 +50,13 @@ export default function CursosIndexScreen() {
             </View>
             <View style={styles.studentHeaderDetails}>
               <Text style={styles.studentGreeting}>
-                {currentStudent.firstName.toUpperCase()} {currentStudent.lastName.toUpperCase()}
+                {(user?.firstName || 'Alumno').toUpperCase()} {(user?.lastName || '').toUpperCase()}
               </Text>
               <Text style={styles.studentDniText}>
-                DNI: {currentStudent.dni}
+                DNI: {user?.dni || 'Sin registrar'}
               </Text>
               <Text style={styles.studentDniText}>
-                Ciclo Lectivo: 2026
+                Ciclo Lectivo: {cycleYear}
               </Text>
             </View>
           </View>
@@ -62,7 +70,7 @@ export default function CursosIndexScreen() {
                 <Text style={styles.roleGreenBadgeTag}>ESTADO</Text>
               </View>
               <Text style={styles.roleGreenBadgeText}>Alumno Regular</Text>
-              <Text style={styles.roleGreenBadgeSub}>{currentStudent.cycleLabel}</Text>
+              <Text style={styles.roleGreenBadgeSub}>{user?.status || 'activo'}</Text>
             </View>
 
             {/* Ventana Cursos Activos */}
@@ -72,9 +80,9 @@ export default function CursosIndexScreen() {
                 <Text style={styles.badgeActiveGreenTag}>CURSADAS</Text>
               </View>
               <Text style={styles.badgeActiveGreenText}>
-                {mockCourses.length} {mockCourses.length === 1 ? 'Curso Activo' : 'Cursos Activos'}
+                {courses.length} {courses.length === 1 ? 'Curso Activo' : 'Cursos Activos'}
               </Text>
-              <Text style={styles.badgeActiveGreenSub}>Inscripción 2026</Text>
+              <Text style={styles.badgeActiveGreenSub}>Inscripción {cycleYear}</Text>
             </View>
           </View>
         </View>
@@ -93,7 +101,9 @@ export default function CursosIndexScreen() {
               <Pressable
                 key={notif.id}
                 style={styles.notificationCardYellow}
-                onPress={() => router.push(`/(app)/cursos/${notif.courseId}`)}>
+                onPress={() => {
+                  if (notif.courseId) router.push(`/(app)/cursos/${notif.courseId}`);
+                }}>
                 <View style={styles.notificationHeader}>
                   <View style={styles.notificationTagYellow}>
                     <Ionicons name="alert-circle" size={11} color="#854D0E" style={{ marginRight: 3 }} />
@@ -101,7 +111,7 @@ export default function CursosIndexScreen() {
                       {notif.type.toUpperCase()}
                     </Text>
                   </View>
-                  <Text style={styles.notificationDateYellow}>{notif.date}</Text>
+                  <Text style={styles.notificationDateYellow}>{formatIsoDate(notif.date)}</Text>
                 </View>
                 <Text style={styles.notificationTitle}>{notif.title}</Text>
                 <Text style={styles.notificationMessage}>{notif.message}</Text>
@@ -125,7 +135,10 @@ export default function CursosIndexScreen() {
             <Text style={styles.sectionTitle}>Mis Cursos Asignados</Text>
           </View>
 
-          {mockCourses.map((course) => {
+          {coursesQuery.loading ? <ActivityIndicator color={Palette.azul} /> : null}
+          {coursesQuery.error ? <Text style={styles.footerNoteText}>{coursesQuery.error}</Text> : null}
+
+          {courses.map((course) => {
             const isNearLimit = course.absenceCount >= course.maxAbsences - 2;
 
             return (
@@ -138,11 +151,9 @@ export default function CursosIndexScreen() {
                 onPress={() => router.push(`/(app)/cursos/${course.id}`)}>
                 {/* Imagen correspondiente al curso */}
                 <View style={styles.imageWrapper}>
-                  <Image
-                    source={course.image}
-                    style={styles.courseBannerImage}
-                    resizeMode="cover"
-                  />
+                  <View style={styles.courseBannerFallback}>
+                    <Text style={styles.courseBannerFallbackText}>{course.name}</Text>
+                  </View>
                   {/* Badges sobre la imagen */}
                   <View style={styles.imageOverlayRow}>
                     {/* Información importante resaltada en verde */}
@@ -503,6 +514,19 @@ const styles = StyleSheet.create({
   courseBannerImage: {
     width: '100%',
     height: '100%',
+  },
+  courseBannerFallback: {
+    flex: 1,
+    backgroundColor: Palette.azul,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  courseBannerFallbackText: {
+    color: '#FFFFFF',
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 18,
+    textAlign: 'center',
   },
   imageOverlayRow: {
     position: 'absolute',

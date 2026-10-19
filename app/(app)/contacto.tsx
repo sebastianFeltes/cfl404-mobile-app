@@ -1,7 +1,6 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
   StyleSheet,
-  Text,
   View,
   ScrollView,
   Pressable,
@@ -9,12 +8,15 @@ import {
   Linking,
   Alert,
   useWindowDimensions,
+  ActivityIndicator,
 } from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 import { Ionicons, FontAwesome6 } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { Palette, Typography } from '@/constants/theme';
-import { cflContactData } from '@/data/coursesData';
+import { getContacto } from '@/services/contacto';
+import { useRemoteData } from '@/services/useRemoteData';
 
 const SOCIAL_BUTTON_COUNT = 6;
 const SOCIAL_GAP = 8;
@@ -22,6 +24,8 @@ const SOCIAL_BUTTON_MAX = 46;
 
 export default function ContactoScreen() {
   const { width: screenWidth } = useWindowDimensions();
+  const loadContacto = useCallback(() => getContacto(), []);
+  const { data: cflContactData, error, loading } = useRemoteData(loadContacto);
   const socialRowWidth = screenWidth - 32 - 34;
   const socialButtonSize = Math.min(
     SOCIAL_BUTTON_MAX,
@@ -41,6 +45,16 @@ export default function ContactoScreen() {
       Alert.alert('Contacto', `No se pudo abrir ${description}`);
     }
   };
+
+  if (loading || !cflContactData) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.loadingBox}>
+          {error ? <Text style={styles.loadingText}>{error}</Text> : <ActivityIndicator color={Palette.azul} />}
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -269,6 +283,17 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Palette.background,
+  },
+  loadingBox: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  loadingText: {
+    fontFamily: Typography.fontFamily.regular,
+    color: Palette.grisOscuro,
+    textAlign: 'center',
   },
   container: {
     padding: 16,

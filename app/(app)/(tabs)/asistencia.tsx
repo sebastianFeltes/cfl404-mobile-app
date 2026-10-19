@@ -7,8 +7,15 @@
  * - Código QR con logo del CFL en el centro y padding adecuado.
  */
 
-import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, useWindowDimensions } from 'react-native';
+import React from 'react';
+import {
+  View,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  useWindowDimensions,
+} from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 import QRCode from 'react-native-qrcode-svg';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
@@ -16,10 +23,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SvgXml } from 'react-native-svg';
 import { useAuth } from '@/context/AuthContext';
-import { generarJWT } from '@/data/mock';
 import { Colors, Fonts, Spacing, BorderRadius } from '@/constants/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CFL_LOGO_HERO_SVG } from '@/components/CflLogoHeroSvg';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 
 export default function AsistenciaScreen() {
   const { user } = useAuth();
@@ -33,9 +40,7 @@ export default function AsistenciaScreen() {
   const qrSize = Math.min(width - (horizontalPadding * 2 + qrCardPadding * 2), 360);
   const qrLogoSize = Math.round(qrSize * 0.46);
 
-  const qrPayload = useMemo(() => {
-    return generarJWT(user?.id || 'alumno-001');
-  }, [user?.id]);
+  const qrPayload = user?.attendanceToken || '';
 
   return (
     <LinearGradient
@@ -66,21 +71,20 @@ export default function AsistenciaScreen() {
       >
         {/* Identificación del alumno: Foto, Nombre y Apellido, Legajo */}
         <View style={styles.studentInfoContainer}>
-          <View style={styles.avatarCircle}>
+          <ProfileAvatar uri={user?.profilePhotoUrl} style={styles.avatarCircle}>
             <Ionicons name="person" size={48} color={Colors.azul} />
-          </View>
+          </ProfileAvatar>
           <Text style={styles.studentName}>
             {user?.nombre || 'Alumno'}
           </Text>
-          {user?.legajo && (
-            <Text style={styles.legajoText}>Legajo: {user.legajo}</Text>
-          )}
+          {user?.dni ? <Text style={styles.legajoText}>DNI: {user.dni}</Text> : null}
         </View>
 
         {/* QR con Logo del CFL en el centro con padding adecuado */}
         <View style={styles.qrSection}>
           <View style={[styles.qrWrapper, { padding: qrCardPadding }]}>
-            <View style={{ width: qrSize, height: qrSize }}>
+            <View style={{ width: qrSize, height: qrSize, alignItems: 'center', justifyContent: 'center' }}>
+              {qrPayload ? (
               <QRCode
                 value={qrPayload}
                 size={qrSize}
@@ -88,6 +92,10 @@ export default function AsistenciaScreen() {
                 backgroundColor={Colors.blanco}
                 ecl="H"
               />
+              ) : (
+                <Text style={styles.studentName}>Sin token de asistencia</Text>
+              )}
+              {qrPayload ? (
               <View
                 pointerEvents="none"
                 style={[
@@ -103,6 +111,7 @@ export default function AsistenciaScreen() {
               >
                 <SvgXml xml={CFL_LOGO_HERO_SVG} width={qrLogoSize} height={qrLogoSize} />
               </View>
+              ) : null}
             </View>
           </View>
           <Text style={styles.qrInstruction}>

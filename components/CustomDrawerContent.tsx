@@ -3,11 +3,18 @@
  * - Fondo azul institucional (#166193).
  * - Textos e íconos en blanco.
  * - Información del usuario intacta.
- * - Opciones: Perfil, Ayuda, Contacto, Cerrar sesión.
+ * - Opciones: Perfil, Ayuda, Contacto, Acerca de, Cerrar sesión.
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Linking, Alert } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  TouchableOpacity,
+  Linking,
+  Alert,
+} from 'react-native';
+import { AppText as Text } from '@/components/AppText';
 import { DrawerContentScrollView } from 'expo-router/drawer';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -84,7 +91,16 @@ export function CustomDrawerContent(props: any) {
           <Text style={styles.menuItemText}>Contacto</Text>
         </TouchableOpacity>
 
-        {/* 4to botón: Plataforma Web */}
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => router.push('/(app)/acerca')}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="information-circle-outline" size={22} color={Colors.blanco} />
+          <Text style={styles.menuItemText}>Acerca de</Text>
+        </TouchableOpacity>
+
+        {/* Plataforma Web */}
         <TouchableOpacity
           style={styles.menuItem}
           onPress={handleOpenPlataformaWeb}

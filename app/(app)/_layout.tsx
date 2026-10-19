@@ -56,6 +56,15 @@ export default function AppLayout() {
         }}
       />
       <Drawer.Screen
+        name="acerca"
+        options={{
+          title: 'Acerca de',
+          headerShown: true,
+          header: () => <CustomAppHeader />,
+          drawerItemStyle: { display: 'none' },
+        }}
+      />
+      <Drawer.Screen
         name="cursos"
         options={{
           drawerItemStyle: { display: 'none' },
