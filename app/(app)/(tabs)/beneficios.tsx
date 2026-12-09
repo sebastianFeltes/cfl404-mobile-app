@@ -137,10 +137,11 @@ export default function BeneficiosScreen() {
                       <Text style={styles.storeCategory} numberOfLines={1}>{item.rubro}</Text>
                     </View>
 
-                    {/* Badge de descuento */}
-                    <View style={styles.discountBadge}>
-                      <Text style={styles.discountBadgeText} numberOfLines={1}>{item.descuento}</Text>
-                    </View>
+                    {item.descuento ? (
+                      <View style={styles.discountBadge}>
+                        <Text style={styles.discountBadgeText} numberOfLines={1}>{item.descuento}</Text>
+                      </View>
+                    ) : null}
                   </View>
 
                   <View style={styles.locationRow}>
@@ -167,15 +168,19 @@ export default function BeneficiosScreen() {
                   <View style={styles.expandedContent}>
                     <View style={styles.divider} />
 
-                    {/* Descripción */}
-                    <Text style={styles.sectionHeading}>Sobre el comercio</Text>
-                    <Text style={styles.descriptionText}>{item.descripcion}</Text>
+                    {item.descripcion ? (
+                      <>
+                        <Text style={styles.sectionHeading}>Sobre el comercio</Text>
+                        <Text style={styles.descriptionText}>{item.descripcion}</Text>
+                      </>
+                    ) : null}
 
-                    {/* Detalle del descuento y condiciones */}
-                    <View style={styles.conditionBox}>
-                      <Ionicons name="pricetag" size={16} color={CflColors.azul} />
-                      <Text style={styles.conditionText}>{item.descuentoDetalle}</Text>
-                    </View>
+                    {item.descuentoDetalle ? (
+                      <View style={styles.conditionBox}>
+                        <Ionicons name="pricetag" size={16} color={CflColors.azul} />
+                        <Text style={styles.conditionText}>{item.descuentoDetalle}</Text>
+                      </View>
+                    ) : null}
 
                     {/* Rubros / Catálogo destacado */}
                     {item.catalogo && item.catalogo.length > 0 && (
@@ -199,7 +204,7 @@ export default function BeneficiosScreen() {
                       </View>
                     )}
 
-                    {/* Botón azul de acción para WhatsApp */}
+                    {item.telefono ? (
                     <TouchableOpacity
                       style={styles.blueButton}
                       activeOpacity={0.8}
@@ -208,6 +213,7 @@ export default function BeneficiosScreen() {
                       <Ionicons name="logo-whatsapp" size={18} color={CflColors.blanco} />
                       <Text style={styles.blueButtonText}>Consultar por WhatsApp</Text>
                     </TouchableOpacity>
+                    ) : null}
                   </View>
                 )}
               </View>
